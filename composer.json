@@ -2,7 +2,7 @@
   "name": "plain/kirby-form-block-suite",
   "description": "Contactform based on Kirby blocks.",
   "type": "kirby-plugin",
-  "version": "6.0.2",
+  "version": "6.0.3",
   "license": "MIT",
   "homepage": "https://github.com/plain-solutions-gmbh/",
   "authors": [
@@ -15,6 +15,9 @@
     "getkirby/composer-installer": "^1.1"
   },
   "extra": {
-    "title": "Form Block Suite"
+    "title": "Form Block Suite",
+    "kirby": {
+      "compatible": "^5.0"
+    }
   }
 }

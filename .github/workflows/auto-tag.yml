@@ -2,7 +2,7 @@ name: Auto Tag
 on:
   push:
     branches:
-      - main
+      - kirby-5
 jobs:
   tag:
     runs-on: ubuntu-latest
@@ -15,5 +15,9 @@ jobs:
       - name: Create tag
         run: |
           VERSION=$(jq -r .version composer.json)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION already exists, nothing to do."
+            exit 0
+          fi
           git tag "v$VERSION"
           git push origin "v$VERSION"
