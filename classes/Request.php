@@ -434,11 +434,24 @@ class Request
 
             $string = (string) $value;
 
-            return str_replace(["\r\n", "\r"], "\n", $string);
+            $string = str_replace(["\r\n", "\r"], "\n", $string);
+
+            // Submitted values must not run as formulas in spreadsheet apps.
+            // Plain numbers and phone numbers stay untouched.
+            if (
+                preg_match('/^\s*[=+\-@]|^[\t\n]/', $string) === 1 &&
+                preg_match('/^[+\-]?[0-9 .,()\/\-]+$/', $string) !== 1
+            ) {
+                $string = "'" . $string;
+            }
+
+            return $string;
         }, $columns);
 
         $stream = fopen('php://temp', 'r+');
-        fputcsv($stream, $normalized, ';');
+        // No escape character: quotes are doubled, so a backslash
+        // can't break out of a cell
+        fputcsv($stream, $normalized, ';', '"', '');
         rewind($stream);
         $line = rtrim(stream_get_contents($stream), "\r\n");
         fclose($stream);
