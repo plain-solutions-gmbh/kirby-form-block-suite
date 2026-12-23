@@ -95,7 +95,7 @@
   "form.block.fromfields.file.warning.text": "Be careful with executable file types (e.g., application/zip, application/msword). These can contain malware.",
   "form.block.options": "Options",
   "form.block.options.email.help": "Multiple recipients possible, separated by `;`",
-  "form.block.options.info": "**With *{{  }}* you can insert incoming values by using identifiers.**n",
+  "form.block.options.info": "**With *{{  }}* you can insert incoming values by using identifiers.**",
   "form.block.options.enable_notify": "Send notification",
   "form.block.options.notify_email": "Recipient's address",
   "form.block.options.notify_placeholder": "Name <mail@domain.ch>",
