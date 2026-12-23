@@ -85,7 +85,7 @@ export default {
         });
     },
     onInput(value) {
-      this.$emit("update", value);
+      this.$emit("update", { name: value });
     },
   },
 };
