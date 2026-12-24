@@ -41,8 +41,15 @@ $ask_text = $formfield->message('captcha_ask');
     ?>
 
     <?php if (!empty($sitekey)): ?>
-        <div class="h-captcha" data-sitekey="<? $sitekey ?>"></div>
-        <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
+        <div class="h-captcha" data-sitekey="<?= $sitekey ?>"></div>
+        <script>
+            // Load api.js only once per page: with several forms, a second copy breaks hcaptcha.reset()
+            if (!window.formblockHCaptchaScript) {
+                window.formblockHCaptchaScript = document.createElement('script');
+                window.formblockHCaptchaScript.src = 'https://js.hcaptcha.com/1/api.js';
+                document.head.appendChild(window.formblockHCaptchaScript);
+            }
+        </script>
     <?php else: ?>
         <p style="color: red;">hCaptcha sitekey not configured</p>
     <?php endif; ?>
@@ -70,17 +77,24 @@ $ask_text = $formfield->message('captcha_ask');
     ?>
 
     <?php if (!empty($sitekey)): ?>
+        <input type="hidden" name="g-recaptcha-response" data-recaptcha-v3>
         <script src="https://www.google.com/recaptcha/api.js?render=<?= $sitekey ?>"></script>
         <script>
-            grecaptcha.ready(function() {
-                grecaptcha.execute('<?= $sitekey ?>', {
-                    action: '<?= $action ?>'
-                }).then(function(token) {
-                    document.getElementById('g-recaptcha-response').value = token;
+            (function(input) {
+                // Tokens are single use and expire after two minutes
+                input.refreshToken = function() {
+                    grecaptcha.execute('<?= $sitekey ?>', {
+                        action: '<?= $action ?>'
+                    }).then(function(token) {
+                        input.value = token;
+                    });
+                };
+                grecaptcha.ready(function() {
+                    input.refreshToken();
+                    setInterval(input.refreshToken, 100000);
                 });
-            });
+            })(document.currentScript.parentElement.querySelector('[data-recaptcha-v3]'));
         </script>
-        <input type="hidden" id="g-recaptcha-response" name="g-recaptcha-response">
     <?php else: ?>
         <p style="color: red;">reCAPTCHA sitekey not configured</p>
     <?php endif; ?>

@@ -534,8 +534,8 @@ You can set the templates for outgoing emails like this:
 
         // If mode is 'math': Existing "calc" captcha settings
         'math' => [
-            'min' => 1,
-            'max' => 90,
+            'max1' => 99, //first summand: 1 to max1
+            'max2' => 9,  //second summand: 1 to max2
         ],
 
         // If mode is 'hcaptcha':
@@ -544,7 +544,7 @@ You can set the templates for outgoing emails like this:
             'secret'  => HCAPTCHA_SECRET,
         ],
 
-        // If mode is 'recaptcha_v2' or 'recaptcha_v2':
+        // If mode is 'recaptcha_v2' or 'recaptcha_v3':
         'recaptcha' => [
             'sitekey' => RECAPTCHA_SITEKEY,
             'secret'  => RECAPTCHA_SECRET,

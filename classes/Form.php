@@ -332,7 +332,8 @@ class Form extends Block
      */
     public function isSuccess(): bool
     {
-        return $this->isFilled() && $this->isValid() && !$this->isFatal();
+        //A live validation is never a submission (and skips token captchas)
+        return $this->isFilled() && $this->isValid() && !$this->isFatal() && get('field_validation') === null;
     }
     
     /**

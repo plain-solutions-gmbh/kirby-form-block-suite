@@ -7,7 +7,7 @@
 
         $state = "fatal";
 
-        if (!$form->isValid())
+        if (!$form->isValid() || (get('field_validation') !== null && !$form->isFatal()))
             $state = "invalid";
 
         if ($form->isSuccess())

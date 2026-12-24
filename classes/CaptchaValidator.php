@@ -27,26 +27,54 @@ class CaptchaValidator
      */
     private $field;
 
+    /**
+     * API responses of the current request. A token is only valid once,
+     * but the same form block can be built several times per request.
+     * @var array
+     */
+    private static $responses = [];
+
     public function __construct(Field $field)
     {
         $this->field = $field;
-        $this->config = option('formblock.captcha.mode', []);
+        $this->config = option('plain.formblock.captcha', []);
+    }
+
+    /**
+     * Get configured captcha mode
+     * @return string
+     */
+    private function mode(): string
+    {
+        return $this->config['mode'] ?? 'math';
+    }
+
+    /**
+     * Check if the captcha is verified by a service with a single use token
+     * @return bool
+     */
+    public function usesToken(): bool
+    {
+        return in_array($this->mode(), ['hcaptcha', 'recaptcha_v2', 'recaptcha_v3'], true);
     }
 
     /**
      * Validate captcha based on mode
-     * @return array Errors array (empty if valid)
+     * @return string Error message key (empty if valid)
      */
     public function validate(): string
     {
-        $mode = $this->config['mode'] ?? 'math';
+        // Live validation must not use up the token, the submit needs it
+        if ($this->usesToken() && get('field_validation') !== null) {
+            return '';
+        }
 
-        return match ($mode) {
+        return match ($this->mode()) {
             'math' => $this->validateMath(),
             'hcaptcha' => $this->validateHCaptcha(),
             'recaptcha_v2' => $this->validateRecaptchaV2(),
             'recaptcha_v3' => $this->validateRecaptchaV3(),
-            default => [],
+            default => 'captcha_fatal_secret',
         };
     }
 
@@ -78,37 +106,25 @@ class CaptchaValidator
      */
     private function validateHCaptcha(): string
     {
-        $token = get('h-captcha-response');
+        $token = $this->token('h-captcha-response');
 
         if (!$token) {
             return 'captcha_fail';
         }
 
-        $hcaptchaConfig = $this->config['hcaptcha'] ?? [];
-        $secret = $hcaptchaConfig['secret'] ?? null;
+        $secret = $this->config['hcaptcha']['secret'] ?? null;
 
         if (!$secret) {
             return 'captcha_fatal_secret';
         }
 
-        try {
-            $response = Remote::post('https://api.hcaptcha.com/siteverify', [
-                'data' => [
-                    'secret' => $secret,
-                    'response' => $token,
-                ]
-            ]);
+        $data = $this->siteverify('https://api.hcaptcha.com/siteverify', $secret, $token);
 
-            $data = json_decode($response, true);
-
-            if (!($data['success'] ?? false)) {
-                return 'captcha_fail';
-            }
-
-            return '';
-        } catch (\Exception $e) {
+        if ($data === null) {
             return 'captcha_fatal_api';
         }
+
+        return ($data['success'] ?? false) ? '' : 'captcha_fail';
     }
 
     /**
@@ -117,7 +133,7 @@ class CaptchaValidator
      */
     private function validateRecaptchaV2(): string
     {
-        $token = get('g-recaptcha-response');
+        $token = $this->token('g-recaptcha-response');
 
         if (!$token) {
             return 'captcha_fail';
@@ -132,7 +148,7 @@ class CaptchaValidator
      */
     private function validateRecaptchaV3(): string
     {
-        $token = get('g-recaptcha-response');
+        $token = $this->token('g-recaptcha-response');
 
         if (!$token) {
             return 'captcha_fail';
@@ -151,36 +167,69 @@ class CaptchaValidator
      */
     private function verifyRecaptcha(string $token, ?float $threshold = null): string
     {
-        $recaptchaConfig = $this->config['recaptcha'] ?? [];
-        $secret = $recaptchaConfig['secret'] ?? null;
+        $secret = $this->config['recaptcha']['secret'] ?? null;
 
         if (!$secret) {
             return 'captcha_fatal_secret';
         }
 
-        try {
-            $response = Remote::post('https://www.google.com/recaptcha/api/siteverify', [
-                'data' => [
-                    'secret' => $secret,
-                    'response' => $token,
-                ]
-            ]);
+        $data = $this->siteverify('https://www.google.com/recaptcha/api/siteverify', $secret, $token);
 
-            $data = json_decode($response, true);
-
-            if (!($data['success'] ?? false)) {
-                return 'captcha_fail';
-            }
-
-            if ($threshold !== null && isset($data['score'])) {
-                if ($data['score'] < $threshold) {
-                    return 'captcha_fatal_score';
-                }
-            }
-
-            return '';
-        } catch (\Exception $e) {
+        if ($data === null) {
             return 'captcha_fatal_api';
         }
+
+        if (!($data['success'] ?? false)) {
+            return 'captcha_fail';
+        }
+
+        if ($threshold !== null && isset($data['score'])) {
+            if ($data['score'] < $threshold) {
+                return 'captcha_fatal_score';
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Get the captcha token from the request
+     * @param string $name
+     * @return string|null
+     */
+    private function token(string $name): ?string
+    {
+        $token = get($name);
+
+        return (is_string($token) && $token !== '') ? $token : null;
+    }
+
+    /**
+     * Send the token to the captcha service, only once per request
+     * @param string $url
+     * @param string $secret
+     * @param string $token
+     * @return array|null API response, null if the service is not available
+     */
+    private function siteverify(string $url, string $secret, string $token): ?array
+    {
+        $key = implode("\n", [$url, $secret, $token]);
+
+        if (!array_key_exists($key, self::$responses)) {
+            try {
+                $data = Remote::post($url, [
+                    'data' => [
+                        'secret' => $secret,
+                        'response' => $token,
+                    ]
+                ])->json();
+            } catch (\Throwable $e) {
+                $data = null;
+            }
+
+            self::$responses[$key] = is_array($data) ? $data : null;
+        }
+
+        return self::$responses[$key];
     }
 }

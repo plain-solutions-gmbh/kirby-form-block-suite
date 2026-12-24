@@ -341,6 +341,11 @@ class Field extends KirbyBlock
             if (!empty($errorKey)) {
                 return ['captcha' => $this->message($errorKey)];
             }
+
+            //Token captchas have no value under the field slug
+            if ($captchaValidator->usesToken()) {
+                return [];
+            }
         }
 
         //Validate File
