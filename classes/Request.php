@@ -469,25 +469,37 @@ class Request
         $output = null;
 
         $parseField = static function ($field) {
-            $array = json_decode($field->value(), true);
+            $array = json_decode($field->value(), true) ?? [];
             unset($array['summary']);
-            return array_values($array);
+            return $array;
         };
+
+        //Entries can differ in their fields: match the values by field name
+        $columns = [];
+        $entries = [];
 
         foreach ($this->container->drafts()->sortBy('received', 'desc') as $b) {
 
             $content = $b->content();
-            $received = $content->received()->value();
-            $id = $content->slug();
+            $columns += $parseField($content->formfields());
+            $entries[] = [
+                $b->slug(),
+                $parseField($content->formdata()),
+                $content->received()->value()
+            ];
+
+        }
+
+        foreach ($entries as [$id, $data, $received]) {
 
             if ($output === null) {
-                $header = array_merge(['ID'], $parseField($content->formfields()), ['Received']);
+                $header = array_merge(['ID'], array_values($columns), ['Received']);
                 // UTF-8 BOM, so spreadsheet apps like Excel detect the encoding
                 $output = "\xEF\xBB\xBF" . $this->csvLine($header) . "\n";
             }
 
-            $row = array_merge([$id], $parseField($content->formdata()), [$received]);
-            $output .= $this->csvLine($row) . "\n";
+            $values = array_map(fn ($key) => $data[$key] ?? '', array_keys($columns));
+            $output .= $this->csvLine(array_merge([$id], $values, [$received])) . "\n";
 
         }
 

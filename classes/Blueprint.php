@@ -213,6 +213,10 @@ class Blueprint
                     $table = "<table>";
 
                     foreach ($fields as $field) {
+                        if ($field->isTokenCaptcha()) {
+                            continue;
+                        }
+
                         $table .= "<tr><td valign='top'>" . $field->label() . "</td><td>" . nl2br($field->value()) . "</td></tr>";
                     }
 

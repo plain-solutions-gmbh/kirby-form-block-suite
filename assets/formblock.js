@@ -27,6 +27,7 @@ export function FormBlock(config, formElement) {
             switch ($this.state) {
                 case "invalid":
                     $this.onfielderror($this.data);
+                    $this.resetCaptcha();
                     break;
 
                 case "fatal":
@@ -88,6 +89,27 @@ export function FormBlock(config, formElement) {
 
         });
 
+
+    }
+
+    // Captcha tokens are single use: get a new one for the next attempt
+    this.resetCaptcha = () => {
+
+        $this.formElement.querySelectorAll('.h-captcha iframe[data-hcaptcha-widget-id]').forEach((frame) => {
+            window.hcaptcha?.reset(frame.dataset.hcaptchaWidgetId);
+        });
+
+        // reCAPTCHA v2 numbers its widgets in document order
+        document.querySelectorAll('.g-recaptcha').forEach((widget, index) => {
+            if ($this.formElement.contains(widget)) {
+                window.grecaptcha?.reset(index);
+            }
+        });
+
+        $this.formElement.querySelectorAll('[data-recaptcha-v3]').forEach((input) => {
+            input.value = "";
+            input.refreshToken?.();
+        });
 
     }
 

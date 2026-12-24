@@ -332,7 +332,8 @@ class Form extends Block
      */
     public function isSuccess(): bool
     {
-        return $this->isFilled() && $this->isValid() && !$this->isFatal();
+        //A live validation is never a submission (and skips token captchas)
+        return $this->isFilled() && $this->isValid() && !$this->isFatal() && get('field_validation') === null;
     }
     
     /**
@@ -743,10 +744,19 @@ static function translate($key, $default, $replace = [], $fallback = null) {
             $storageEnabled = $this->request->isStorageEnabled();
 
             if ($storageEnabled) {
+
+                //Token captchas have nothing to store
+                $skip = [];
+                foreach ($this->fields() as $field) {
+                    if ($field->isTokenCaptcha()) {
+                        $skip[$field->slug()->toString()] = true;
+                    }
+                }
+
                 $request = $this->request->create( [
                     'received' => date('Y-m-d H:i:s', time()),
-                    'formdata' => json_encode($this->fieldsWithPlaceholder()),
-                    'formfields' => json_encode($this->fieldsWithPlaceholder('label')),
+                    'formdata' => json_encode(array_diff_key($this->fieldsWithPlaceholder(), $skip)),
+                    'formfields' => json_encode(array_diff_key($this->fieldsWithPlaceholder('label'), $skip)),
                     'read' => "",
                     'display' => $this->message('display')
                 ], $this->hash());
